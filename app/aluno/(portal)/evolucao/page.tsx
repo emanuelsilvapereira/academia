@@ -1,7 +1,7 @@
-import { GraficoLinha } from "@/components/grafico-linha";
+import { PainelEvolucao } from "@/components/evolucao";
 import { exigirAluno } from "@/lib/auth-aluno";
 import { getDb } from "@/lib/db";
-import { decimal, formatarData } from "@/lib/format";
+import { addDias, decimal, formatarData, hojeISO } from "@/lib/format";
 
 export const metadata = { title: "Evolução · Pulso" };
 
@@ -44,6 +44,10 @@ export default async function EvolucaoAlunoPage() {
        WHERE av.aluno_id = ? ORDER BY av.data`,
     )
     .all(id) as Avaliacao[];
+  const hoje = hojeISO();
+  const presencas = (
+    getDb().prepare("SELECT data FROM presenca WHERE aluno_id = ? AND data >= ? ORDER BY data").all(id, addDias(hoje, -90)) as { data: string }[]
+  ).map((p) => p.data);
   const primeira = avaliacoes[0];
   const ultima = avaliacoes[avaliacoes.length - 1];
   const imc = ultima ? ultima.peso_kg / (ultima.altura_cm / 100) ** 2 : null;
@@ -93,23 +97,8 @@ export default async function EvolucaoAlunoPage() {
             </div>
           </div>
 
-          <div className="graficos-dois" style={{ marginBottom: 32 }}>
-            <GraficoLinha titulo="Peso" unidade="kg" pontos={avaliacoes.map((a) => ({ data: a.data, valor: a.peso_kg }))} />
-            <GraficoLinha
-              titulo="Gordura corporal"
-              unidade="%"
-              pontos={avaliacoes.filter((a) => a.gordura_pct !== null).map((a) => ({ data: a.data, valor: a.gordura_pct! }))}
-            />
-            <GraficoLinha
-              titulo="Cintura"
-              unidade="cm"
-              pontos={avaliacoes.filter((a) => a.cintura_cm !== null).map((a) => ({ data: a.data, valor: a.cintura_cm! }))}
-            />
-            <GraficoLinha
-              titulo="Braço"
-              unidade="cm"
-              pontos={avaliacoes.filter((a) => a.braco_cm !== null).map((a) => ({ data: a.data, valor: a.braco_cm! }))}
-            />
+          <div style={{ marginBottom: 32 }}>
+            <PainelEvolucao avaliacoes={avaliacoes} presencas={presencas} hoje={hoje} />
           </div>
 
           <section className="secao">

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BotaoAcao, BotaoExcluir } from "@/components/botao-excluir";
-import { GraficoLinha } from "@/components/grafico-linha";
+import { PainelEvolucao } from "@/components/evolucao";
 import { MapaFrequencia } from "@/components/mapa-frequencia";
 import { QrCode } from "@/components/qr";
 import { Status } from "@/components/status";
@@ -471,13 +471,8 @@ export default async function PerfilAlunoPage({ params }: { params: Promise<{ id
                 <span className="muted small">avaliações</span>
               </div>
             </div>
-            <div className="graficos-dois" style={{ marginBottom: 16 }}>
-              <GraficoLinha titulo="Peso" unidade="kg" pontos={avaliacoes.map((a) => ({ data: a.data, valor: a.peso_kg }))} />
-              <GraficoLinha
-                titulo="Gordura corporal"
-                unidade="%"
-                pontos={avaliacoes.filter((a) => a.gordura_pct !== null).map((a) => ({ data: a.data, valor: a.gordura_pct! }))}
-              />
+            <div style={{ marginBottom: 16 }}>
+              <PainelEvolucao avaliacoes={avaliacoes} presencas={presencas.map((p) => p.data)} hoje={hoje} />
             </div>
             <details className="historico">
               <summary>Todas as avaliações ({avaliacoes.length})</summary>

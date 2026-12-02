@@ -88,7 +88,7 @@ O PDF e o CSV são gerados por código próprio (`lib/pdf.ts` e `lib/csv.ts`), s
 
 ## Pré-requisitos
 
-- **Node.js 22.18 ou mais novo** (baixe a versão "LTS" em <https://nodejs.org>). Confira com `node -v`.
+- **Node.js 22.13 ou mais novo** (baixe a versão "LTS" em <https://nodejs.org>). Confira com `node -v`.
 - Nenhum banco de dados para instalar.
 
 ## Como rodar
@@ -131,7 +131,7 @@ Opcional: copie `.env.example` para `.env.local` e troque `AUTH_SECRET` por um t
 ## Problemas comuns
 
 - **Erro com `node-gyp` ou `better-sqlite3` no `npm install`:** confira se o arquivo `.npmrc` está na pasta e se o Node
-  é 22.18 ou mais novo (`node -v`).
+  é 22.13 ou mais novo (`node -v`).
 - **A porta 3000 já está em uso:** rode `npm run dev -- -p 3001` e abra <http://localhost:3001>.
 - **"Muitas tentativas" no login:** é o bloqueio de segurança; espere 15 minutos ou rode `npm run db:reset`.
 - **A câmera não aparece no check-in:** o leitor pela câmera usa o `BarcodeDetector` (Chrome e Edge). Nos outros

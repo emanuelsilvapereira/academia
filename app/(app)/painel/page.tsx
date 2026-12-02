@@ -17,9 +17,32 @@ import {
   vencimentosProximos,
 } from "@/lib/consultas";
 import { getDb } from "@/lib/db";
-import { brl, formatarData, formatarTelefone, hojeISO, plural, rotuloMes } from "@/lib/format";
+import { addDias, brl, formatarData, formatarTelefone, hojeISO, plural, rotuloMes } from "@/lib/format";
 import { pode } from "@/lib/permissoes";
-import { GraficoDiario, GraficoHorario, GraficoReceita, GraficoSemana, inicioPeriodoLongo } from "./graficos";
+import {
+  alunosPorPlano,
+  entradasPorDiaEHora,
+  inadimplenciaPorFaixa,
+  lerPeriodo,
+  matriculasPorMes,
+  montarMatriz,
+  PERIODOS,
+  recebidoPorForma,
+  resumirEntradas,
+  situacaoDosAlunos,
+} from "@/lib/painel";
+import {
+  GraficoAtraso,
+  GraficoEntradas,
+  GraficoForma,
+  GraficoHorario,
+  GraficoMapaCalor,
+  GraficoMatriculas,
+  GraficoPlanos,
+  GraficoReceita,
+  GraficoSemana,
+  GraficoSituacao,
+} from "./graficos";
 
 function Indicador({ rotulo, valor, detalhe, href }: { rotulo: string; valor: string | number; detalhe?: string; href?: string }) {
   const conteudo = (
@@ -72,8 +95,9 @@ function Lista({
   );
 }
 
-export default async function PainelPage() {
+export default async function PainelPage({ searchParams }: { searchParams: Promise<{ periodo?: string | string[] }> }) {
   const usuario = await exigirUsuario();
+  const periodo = lerPeriodo((await searchParams).periodo);
   const db = getDb();
   const hoje = hojeISO();
   const financeiro = pode(usuario.perfil, "financeiro.ver");
@@ -91,16 +115,16 @@ export default async function PainelPage() {
   const vencendo = vencimentosProximos(db, hoje);
   const risco = alunosEmRisco(db, hoje);
 
-  // Os gráficos de frequência usam o período de 12 semanas; o diário só mostra os últimos 30 dias dele.
-  const inicio = inicioPeriodoLongo();
-  const porDia = entradasPorDia(db, inicio);
-  const horas = db
-    .prepare(
-      `SELECT CAST(substr(hora, 1, 2) AS INTEGER) AS h, COUNT(*) AS n
-       FROM presenca WHERE data >= ? GROUP BY h`,
-    )
-    .all(inicio) as { h: number; n: number }[];
-  const porHora = Object.fromEntries(horas.map((l) => [l.h, l.n]));
+  // Frequência: o período escolhido e o período anterior (do mesmo tamanho), para comparar.
+  const porDia = entradasPorDia(db, addDias(hoje, -(periodo * 2 - 1)));
+  const resumo = resumirEntradas(porDia, hoje, periodo);
+  const matriz = montarMatriz(entradasPorDiaEHora(db, addDias(hoje, -(periodo - 1))), hoje, periodo);
+
+  const situacao = situacaoDosAlunos(db, hoje);
+  const planos = alunosPorPlano(db, hoje);
+  const matriculas = matriculasPorMes(db, hoje, 12).map((m) => ({ ...m, rotulo: rotuloMes(m.mes) }));
+  const formas = financeiro ? recebidoPorForma(db, hoje, 12) : [];
+  const faixas = financeiro ? inadimplenciaPorFaixa(db, hoje) : [];
 
   const ultimas = db
     .prepare(
@@ -202,15 +226,45 @@ export default async function PainelPage() {
       </div>
 
       <section className="graficos" aria-label="Gráficos">
+        <div className="filtro-graficos">
+          <nav className="seg" aria-label="Período dos gráficos de frequência">
+            {PERIODOS.map((p) => (
+              <Link key={p} href={`/painel?periodo=${p}`} aria-current={p === periodo ? "true" : undefined} scroll={false}>
+                {p} dias
+              </Link>
+            ))}
+          </nav>
+          <p>O período vale para os gráficos de frequência.</p>
+        </div>
+
         {financeiro ? (
-          <div style={{ marginBottom: 16 }}>
+          <div className="graficos-grupo">
+            <h2>Financeiro</h2>
             <GraficoReceita meses={receita.map((m) => ({ ...m, rotulo: rotuloMes(m.mes), atual: m.mes === mesAtual.mes }))} />
+            <div className="graficos-dois">
+              <GraficoForma formas={formas} />
+              <GraficoAtraso faixas={faixas} />
+            </div>
           </div>
         ) : null}
-        <GraficoDiario porDia={porDia} />
-        <div className="graficos-dois">
-          <GraficoSemana porDia={porDia} />
-          <GraficoHorario porHora={porHora} />
+
+        <div className="graficos-grupo">
+          <h2>Frequência</h2>
+          <GraficoEntradas resumo={resumo} />
+          <GraficoMapaCalor matriz={matriz} dias={periodo} />
+          <div className="graficos-dois">
+            <GraficoSemana matriz={matriz} dias={periodo} />
+            <GraficoHorario matriz={matriz} dias={periodo} />
+          </div>
+        </div>
+
+        <div className="graficos-grupo">
+          <h2>Alunos</h2>
+          <div className="graficos-dois">
+            <GraficoSituacao situacao={situacao} />
+            <GraficoPlanos planos={planos} />
+          </div>
+          <GraficoMatriculas meses={matriculas} />
         </div>
       </section>
 
